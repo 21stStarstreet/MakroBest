@@ -3,199 +3,93 @@ package gui;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
- * Kafe menü ürünlerini listeleme, ekleme, fiyat güncelleme ve silme ekranı.
- *
- * Not: Entegrasyon aşamasında bu işlemler Kişi 1'in BagliListe yapısına ve
- * Kişi 3'ün MenuServisi metodlarına bağlanacaktır.
+ * Menü ürünlerini ekleme, fiyat güncelleme ve silme ekranı.
  */
 public class MenuPanel extends JPanel {
 
-    private JTextField txtUrunAdi;
-    private JTextField txtFiyat;
-    private JLabel lblBilgi;
+    private JTextField txtAd = new JTextField(14);
+    private JTextField txtFiyat = new JTextField(6);
+    private DefaultTableModel model = new DefaultTableModel(new String[]{"ID", "Ürün Adı", "Fiyat"}, 0);
+    private JTable tablo = new JTable(model);
 
-    private DefaultTableModel modelMenu;
-    private JTable tabloMenu;
-    private int siradakiUrunId = 3;
-    private Runnable menuDegistiDinleyici;
+    private int urunId = 3;
+    private SiparisPanel siparisPanel;
 
-    public MenuPanel() {
-        setLayout(new BorderLayout(0, Tema.BOSLUK_16));
+    public MenuPanel(SiparisPanel siparisPanel) {
+        this.siparisPanel = siparisPanel;
+
+        setLayout(new BorderLayout(10, 10));
         setBackground(Tema.ARKA_PLAN);
-        setBorder(BorderFactory.createEmptyBorder(Tema.BOSLUK_24, Tema.BOSLUK_24, Tema.BOSLUK_24, Tema.BOSLUK_24));
+        setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
-        add(Tema.sayfaBasligi("Menü"), BorderLayout.NORTH);
+        add(formOlustur(), BorderLayout.NORTH);
+        add(new JScrollPane(tablo), BorderLayout.CENTER);
 
-        JPanel icerik = new JPanel(new BorderLayout(0, Tema.BOSLUK_16));
-        icerik.setBackground(Tema.ARKA_PLAN);
-        icerik.add(formKartiOlustur(), BorderLayout.NORTH);
-        icerik.add(tabloKartiOlustur(), BorderLayout.CENTER);
-
-        add(icerik, BorderLayout.CENTER);
-        ornekMenuyuYukle();
+        tablo.setRowHeight(25);
+        model.addRow(new Object[]{"1", "Simit", "25.0 TL"});
+        model.addRow(new Object[]{"2", "Çay", "15.0 TL"});
     }
 
-    private JPanel formKartiOlustur() {
-        JPanel kart = Tema.kartOlustur(Tema.BOSLUK_16);
-        kart.setLayout(new BorderLayout(0, Tema.BOSLUK_12));
+    private JPanel formOlustur() {
+        JPanel kart = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 10));
+        kart.setBackground(Color.WHITE);
 
-        JLabel baslik = new JLabel("Ürün bilgileri");
-        baslik.setFont(Tema.BASLIK_ORTA);
-        baslik.setForeground(Tema.METIN_BIRINCIL);
-
-        JPanel form = new JPanel(new FlowLayout(FlowLayout.LEFT, Tema.BOSLUK_12, 0));
-        form.setBackground(Tema.YUZEY);
-
-        txtUrunAdi = Tema.metinKutusuOlustur(16);
-        txtFiyat = Tema.metinKutusuOlustur(7);
-
-        JButton btnEkle = Tema.butonBirincil("Ürün ekle");
+        JButton btnEkle = new JButton("Ürün ekle");
+        btnEkle.setBackground(Tema.TURUNCU);
+        btnEkle.setForeground(Color.WHITE);
         btnEkle.addActionListener(e -> urunEkle());
 
-        JButton btnGuncelle = Tema.butonIkincil("Fiyat güncelle", Tema.METIN_BIRINCIL);
+        JButton btnGuncelle = new JButton("Fiyat güncelle");
         btnGuncelle.addActionListener(e -> fiyatGuncelle());
 
-        JButton btnSil = Tema.butonIkincil("Ürünü sil", Tema.HATA_KIRMIZI);
+        JButton btnSil = new JButton("Ürünü sil");
         btnSil.addActionListener(e -> urunSil());
 
-        form.add(Tema.etiket("Ürün adı"));
-        form.add(txtUrunAdi);
-        form.add(Tema.etiket("Fiyat (TL)"));
-        form.add(txtFiyat);
-        form.add(btnEkle);
-        form.add(btnGuncelle);
-        form.add(btnSil);
-
-        lblBilgi = new JLabel("Tablodan bir satır seçerek fiyatını güncelleyebilirsiniz.");
-        lblBilgi.setFont(Tema.METIN_KUCUK);
-        lblBilgi.setForeground(Tema.METIN_SOLUK);
-
-        kart.add(baslik, BorderLayout.NORTH);
-        kart.add(form, BorderLayout.CENTER);
-        kart.add(lblBilgi, BorderLayout.SOUTH);
+        kart.add(new JLabel("Ürün:"));
+        kart.add(txtAd);
+        kart.add(new JLabel("Fiyat:"));
+        kart.add(txtFiyat);
+        kart.add(btnEkle);
+        kart.add(btnGuncelle);
+        kart.add(btnSil);
         return kart;
     }
 
-    private JPanel tabloKartiOlustur() {
-        JPanel kart = Tema.kartOlustur(Tema.BOSLUK_16);
-        kart.setLayout(new BorderLayout(0, Tema.BOSLUK_12));
-
-        JLabel baslik = new JLabel("Mevcut menü");
-        baslik.setFont(Tema.BASLIK_ORTA);
-        baslik.setForeground(Tema.METIN_BIRINCIL);
-
-        String[] sutunlar = {"ID", "Ürün Adı", "Fiyat"};
-        modelMenu = new DefaultTableModel(sutunlar, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
-
-        tabloMenu = new JTable(modelMenu);
-        Tema.tabloHazirla(tabloMenu, 2);
-
-        // Satıra tıklanınca ürün adı ve fiyat kutularını otomatik doldurur
-        tabloMenu.getSelectionModel().addListSelectionListener(e -> {
-            int secili = tabloMenu.getSelectedRow();
-            if (!e.getValueIsAdjusting() && secili != -1) {
-                txtUrunAdi.setText(String.valueOf(modelMenu.getValueAt(secili, 1)));
-                String fiyatStr = String.valueOf(modelMenu.getValueAt(secili, 2)).replace(" TL", "");
-                txtFiyat.setText(fiyatStr);
-            }
-        });
-
-        JScrollPane kaydirma = new JScrollPane(tabloMenu);
-        kaydirma.setBorder(BorderFactory.createLineBorder(Tema.KENARLIK, 1));
-        kaydirma.getViewport().setBackground(Tema.YUZEY);
-
-        kart.add(baslik, BorderLayout.NORTH);
-        kart.add(kaydirma, BorderLayout.CENTER);
-        return kart;
-    }
-
-    public void setMenuDegistiDinleyici(Runnable dinleyici) {
-        this.menuDegistiDinleyici = dinleyici;
-    }
-
-    /** Sipariş panelindeki ürün seçme kutusu için güncel menü listesini döndürür. */
-    public List<String> getUrunListesiMetin() {
-        List<String> liste = new ArrayList<>();
-        for (int i = 0; i < modelMenu.getRowCount(); i++) {
-            String ad = String.valueOf(modelMenu.getValueAt(i, 1));
-            String fiyat = String.valueOf(modelMenu.getValueAt(i, 2));
-            liste.add(ad + " - " + fiyat);
+    private void siparisListesiniGuncelle() {
+        String[] urunler = new String[model.getRowCount()];
+        for (int i = 0; i < model.getRowCount(); i++) {
+            urunler[i] = model.getValueAt(i, 1) + " - " + model.getValueAt(i, 2);
         }
-        return liste;
-    }
-
-    private void degisikligiBildir() {
-        if (menuDegistiDinleyici != null) {
-            menuDegistiDinleyici.run();
-        }
-    }
-
-    private void ornekMenuyuYukle() {
-        modelMenu.addRow(new Object[]{"1", "Simit", "25.00 TL"});
-        modelMenu.addRow(new Object[]{"2", "Çay", "15.00 TL"});
+        siparisPanel.urunleriYenile(urunler);
     }
 
     private void urunEkle() {
-        String ad = txtUrunAdi.getText().trim();
-        String fiyatStr = txtFiyat.getText().trim().replace(",", ".");
-        if (ad.isEmpty() || fiyatStr.isEmpty()) {
-            lblBilgi.setForeground(Tema.HATA_KIRMIZI);
-            lblBilgi.setText("Ürün adı ve fiyat alanları boş bırakılamaz.");
-            return;
-        }
-        try {
-            double fiyat = Double.parseDouble(fiyatStr);
-            modelMenu.addRow(new Object[]{String.valueOf(siradakiUrunId++), ad, String.format("%.2f TL", fiyat).replace(",", ".")});
-            txtUrunAdi.setText("");
-            txtFiyat.setText("");
-            lblBilgi.setForeground(Tema.DURUM_TAMAMLANDI);
-            lblBilgi.setText(ad + " menüye eklendi.");
-            degisikligiBildir();
-        } catch (NumberFormatException ex) {
-            lblBilgi.setForeground(Tema.HATA_KIRMIZI);
-            lblBilgi.setText("Fiyat alanı geçerli bir sayı olmalıdır.");
-        }
+        String ad = txtAd.getText().trim();
+        String fiyat = txtFiyat.getText().trim();
+        if (ad.isEmpty() || fiyat.isEmpty()) return;
+
+        model.addRow(new Object[]{urunId++, ad, Double.parseDouble(fiyat) + " TL"});
+        txtAd.setText("");
+        txtFiyat.setText("");
+        siparisListesiniGuncelle();
     }
 
     private void fiyatGuncelle() {
-        int secili = tabloMenu.getSelectedRow();
-        if (secili == -1) {
-            lblBilgi.setForeground(Tema.METIN_SOLUK);
-            lblBilgi.setText("Fiyat güncellemek için listeden bir ürün seçin.");
-            return;
-        }
-        try {
-            double yeniFiyat = Double.parseDouble(txtFiyat.getText().trim().replace(",", "."));
-            modelMenu.setValueAt(String.format("%.2f TL", yeniFiyat).replace(",", "."), secili, 2);
-            lblBilgi.setForeground(Tema.DURUM_TAMAMLANDI);
-            lblBilgi.setText("Fiyat güncellendi; eski siparişlerin anlık fiyatı korunur.");
-            degisikligiBildir();
-        } catch (NumberFormatException ex) {
-            lblBilgi.setForeground(Tema.HATA_KIRMIZI);
-            lblBilgi.setText("Geçerli bir fiyat girin.");
-        }
+        int secili = tablo.getSelectedRow();
+        String fiyat = txtFiyat.getText().trim();
+        if (secili == -1 || fiyat.isEmpty()) return;
+
+        model.setValueAt(Double.parseDouble(fiyat) + " TL", secili, 2);
+        siparisListesiniGuncelle();
     }
 
     private void urunSil() {
-        int secili = tabloMenu.getSelectedRow();
-        if (secili == -1) {
-            lblBilgi.setForeground(Tema.METIN_SOLUK);
-            lblBilgi.setText("Silmek için listeden bir ürün seçin.");
-            return;
-        }
-        String ad = String.valueOf(modelMenu.getValueAt(secili, 1));
-        modelMenu.removeRow(secili);
-        lblBilgi.setForeground(Tema.HATA_KIRMIZI);
-        lblBilgi.setText(ad + " menüden kaldırıldı.");
-        degisikligiBildir();
+        int secili = tablo.getSelectedRow();
+        if (secili == -1) return;
+
+        model.removeRow(secili);
+        siparisListesiniGuncelle();
     }
 }

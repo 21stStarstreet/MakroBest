@@ -5,275 +5,154 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 
 /**
- * Sipariş oluşturma formu ve 3 aşamalı sipariş akışı (Bekleyen / Hazırlanıyor / Tamamlandı).
- *
- * Not: Servis katmanları (Kişi 1 ve Kişi 2) tamamlandığında butonların arkasına
- * doğrudan SiparisServisi ve Kuyruk çağrıları bağlanacaktır.
+ * Sipariş oluşturma ve 3 durumlu (Bekleyen, Hazırlanıyor, Tamamlandı) takip ekranı.
  */
 public class SiparisPanel extends JPanel {
 
-    private JTextField txtMasaNo;
-    private JComboBox<String> cmbUrunler;
-    private JSpinner spnMiktar;
-    private JLabel lblBilgi;
+    private JTextField txtMasa = new JTextField("4", 4);
+    private JComboBox<String> cmbUrun = new JComboBox<>(new String[]{"Simit - 25.0 TL", "Çay - 15.0 TL"});
+    private JSpinner spnAdet = new JSpinner(new SpinnerNumberModel(1, 1, 20, 1));
 
-    private DefaultTableModel modelBekleyen;
-    private DefaultTableModel modelHazirlaniyor;
-    private DefaultTableModel modelTamamlandi;
+    private String[] sutunlar = {"No", "Masa", "Ürün", "Tutar"};
+    private DefaultTableModel modelBekleyen = new DefaultTableModel(sutunlar, 0);
+    private DefaultTableModel modelHazirlaniyor = new DefaultTableModel(sutunlar, 0);
+    private DefaultTableModel modelTamamlandi = new DefaultTableModel(sutunlar, 0);
 
-    private JTable tabloBekleyen;
-    private JTable tabloHazirlaniyor;
+    private JTable tabloBekleyen = new JTable(modelBekleyen);
+    private JTable tabloHazirlaniyor = new JTable(modelHazirlaniyor);
+    private JTable tabloTamamlandi = new JTable(modelTamamlandi);
 
-    private int siradakiSiparisNo = 1005;
+    private int siparisNo = 1005;
 
     public SiparisPanel() {
-        setLayout(new BorderLayout(0, Tema.BOSLUK_16));
+        setLayout(new BorderLayout(10, 10));
         setBackground(Tema.ARKA_PLAN);
-        setBorder(BorderFactory.createEmptyBorder(Tema.BOSLUK_24, Tema.BOSLUK_24, Tema.BOSLUK_24, Tema.BOSLUK_24));
+        setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
-        add(Tema.sayfaBasligi("Sipariş Paneli"), BorderLayout.NORTH);
+        add(formOlustur(), BorderLayout.NORTH);
+        add(panolarOlustur(), BorderLayout.CENTER);
 
-        JPanel merkez = new JPanel(new BorderLayout(0, Tema.BOSLUK_16));
-        merkez.setBackground(Tema.ARKA_PLAN);
-        merkez.add(yeniSiparisFormuOlustur(), BorderLayout.NORTH);
-        merkez.add(ucDurumPanosuOlustur(), BorderLayout.CENTER);
-
-        add(merkez, BorderLayout.CENTER);
-        ornekVerileriYukle();
+        // Örnek başlangıç verileri
+        modelBekleyen.addRow(new Object[]{"1002", "Masa 3", "2x Simit", "50.0 TL"});
+        modelBekleyen.addRow(new Object[]{"1003", "Masa 5", "2x Çay", "30.0 TL"});
+        modelHazirlaniyor.addRow(new Object[]{"1001", "Masa 1", "1x Simit", "25.0 TL"});
+        modelTamamlandi.addRow(new Object[]{"1000", "Masa 2", "3x Çay", "45.0 TL"});
     }
 
-    /** Üstteki yatay yeni sipariş oluşturma kartını kurar. */
-    private JPanel yeniSiparisFormuOlustur() {
-        JPanel kart = Tema.kartOlustur(Tema.BOSLUK_16);
-        kart.setLayout(new BorderLayout(0, Tema.BOSLUK_12));
+    private JPanel formOlustur() {
+        JPanel kart = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 10));
+        kart.setBackground(Color.WHITE);
 
-        JLabel formBaslik = new JLabel("Yeni sipariş");
-        formBaslik.setFont(Tema.BASLIK_ORTA);
-        formBaslik.setForeground(Tema.METIN_BIRINCIL);
+        JButton btnEkle = new JButton("Sipariş oluştur");
+        btnEkle.setBackground(Tema.TURUNCU);
+        btnEkle.setForeground(Color.WHITE);
+        btnEkle.addActionListener(e -> siparisEkle());
 
-        JPanel alanlar = new JPanel(new FlowLayout(FlowLayout.LEFT, Tema.BOSLUK_12, 0));
-        alanlar.setBackground(Tema.YUZEY);
-
-        txtMasaNo = Tema.metinKutusuOlustur(5);
-        txtMasaNo.setText("4");
-
-        String[] ornekUrunler = {
-            "Simit - 25.00 TL",
-            "Çay - 15.00 TL"
-        };
-        cmbUrunler = new JComboBox<>(ornekUrunler);
-        cmbUrunler.setFont(Tema.METIN_NORMAL);
-        cmbUrunler.setBackground(Tema.YUZEY);
-
-        spnMiktar = new JSpinner(new SpinnerNumberModel(1, 1, 50, 1));
-        spnMiktar.setFont(Tema.METIN_NORMAL);
-        spnMiktar.setPreferredSize(new Dimension(64, 30));
-
-        JButton btnOlustur = Tema.butonBirincil("Sipariş oluştur");
-        btnOlustur.addActionListener(e -> ornekSiparisEkle());
-
-        lblBilgi = new JLabel(" ");
-        lblBilgi.setFont(Tema.METIN_KUCUK);
-        lblBilgi.setForeground(Tema.METIN_SOLUK);
-
-        alanlar.add(Tema.etiket("Masa no"));
-        alanlar.add(txtMasaNo);
-        alanlar.add(Tema.etiket("Ürün"));
-        alanlar.add(cmbUrunler);
-        alanlar.add(Tema.etiket("Adet"));
-        alanlar.add(spnMiktar);
-        alanlar.add(btnOlustur);
-
-        kart.add(formBaslik, BorderLayout.NORTH);
-        kart.add(alanlar, BorderLayout.CENTER);
-        kart.add(lblBilgi, BorderLayout.SOUTH);
+        kart.add(new JLabel("Masa:"));
+        kart.add(txtMasa);
+        kart.add(new JLabel("Ürün:"));
+        kart.add(cmbUrun);
+        kart.add(new JLabel("Adet:"));
+        kart.add(spnAdet);
+        kart.add(btnEkle);
         return kart;
     }
 
-    /** Bekleyen, Hazırlanıyor ve Tamamlandı sütunlarını yan yana yerleştirir. */
-    private JPanel ucDurumPanosuOlustur() {
-        JPanel pano = new JPanel(new GridLayout(1, 3, Tema.BOSLUK_16, 0));
+    private JPanel panolarOlustur() {
+        JPanel pano = new JPanel(new GridLayout(1, 3, 12, 0));
         pano.setBackground(Tema.ARKA_PLAN);
 
-        String[] sutunlar = {"No", "Masa", "İçerik", "Tutar"};
+        // 1. Bekleyen paneli
+        JPanel bekleyenKart = kartHazirla("Bekleyen", Tema.KIRMIZI, tabloBekleyen);
+        JPanel bekleyenButonlar = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        bekleyenButonlar.setBackground(Color.WHITE);
+        JButton btnMutfak = new JButton("Sıradakini mutfağa al");
+        btnMutfak.addActionListener(e -> mutfagaAl());
+        JButton btnSil = new JButton("Seçiliyi sil");
+        btnSil.addActionListener(e -> bekleyenSil());
+        bekleyenButonlar.add(btnMutfak);
+        bekleyenButonlar.add(btnSil);
+        bekleyenKart.add(bekleyenButonlar, BorderLayout.SOUTH);
 
-        modelBekleyen = saltOkunurModel(sutunlar);
-        tabloBekleyen = new JTable(modelBekleyen);
-        Tema.tabloHazirla(tabloBekleyen, 3);
+        // 2. Hazırlanıyor paneli
+        JPanel hazirKart = kartHazirla("Hazırlanıyor", Tema.SARI, tabloHazirlaniyor);
+        JPanel hazirButonlar = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        hazirButonlar.setBackground(Color.WHITE);
+        JButton btnTamamla = new JButton("Tamamlandı işaretle");
+        btnTamamla.addActionListener(e -> siparisTamamla());
+        hazirButonlar.add(btnTamamla);
+        hazirKart.add(hazirButonlar, BorderLayout.SOUTH);
 
-        modelHazirlaniyor = saltOkunurModel(sutunlar);
-        tabloHazirlaniyor = new JTable(modelHazirlaniyor);
-        Tema.tabloHazirla(tabloHazirlaniyor, 3);
+        // 3. Tamamlandı paneli
+        JPanel tamamKart = kartHazirla("Tamamlandı", Tema.YESIL, tabloTamamlandi);
 
-        modelTamamlandi = saltOkunurModel(sutunlar);
-        JTable tabloTamamlandi = new JTable(modelTamamlandi);
-        Tema.tabloHazirla(tabloTamamlandi, 3);
-
-        // 1. Bekleyen sütunu butonları (FIFO mutfağa al ve bekleyeni sil)
-        JButton btnMutfaAl = Tema.butonBirincil("Sıradakini mutfağa al");
-        btnMutfaAl.addActionListener(e -> siradakiSiparisiMutfagaAl());
-
-        JButton btnSil = Tema.butonIkincil("Seçiliyi sil", Tema.HATA_KIRMIZI);
-        btnSil.addActionListener(e -> bekleyenSiparisiSil());
-
-        // 2. Hazırlanıyor sütunu butonu
-        JButton btnTamamla = Tema.butonBirincil("Tamamlandı işaretle");
-        btnTamamla.addActionListener(e -> siparisiTamamla());
-
-        pano.add(durumKartiOlustur("Bekleyen", Tema.DURUM_BEKLEYEN, tabloBekleyen, btnMutfaAl, btnSil));
-        pano.add(durumKartiOlustur("Hazırlanıyor", Tema.DURUM_HAZIRLANIYOR, tabloHazirlaniyor, btnTamamla));
-        pano.add(durumKartiOlustur("Tamamlandı", Tema.DURUM_TAMAMLANDI, tabloTamamlandi));
-
+        pano.add(bekleyenKart);
+        pano.add(hazirKart);
+        pano.add(tamamKart);
         return pano;
     }
 
-    /** Üç durum kartı için ortak sade kart şablonu. */
-    private JPanel durumKartiOlustur(String baslik, Color durumRengi, JTable tablo, JButton... butonlar) {
-        JPanel kart = Tema.kartOlustur(Tema.BOSLUK_16);
-        kart.setLayout(new BorderLayout(0, Tema.BOSLUK_12));
+    private JPanel kartHazirla(String baslik, Color renk, JTable tablo) {
+        JPanel kart = new JPanel(new BorderLayout(5, 8));
+        kart.setBackground(Color.WHITE);
+        kart.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-        // Başlık + düz yuvarlak durum noktası
-        JPanel ust = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        ust.setBackground(Tema.YUZEY);
+        JLabel lbl = new JLabel("● " + baslik);
+        lbl.setForeground(renk);
+        lbl.setFont(new Font("Segoe UI", Font.BOLD, 14));
 
-        JPanel nokta = new JPanel() {
-            @Override
-            protected void paintComponent(Graphics g) {
-                super.paintComponent(g);
-                Graphics2D g2 = (Graphics2D) g;
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(durumRengi);
-                g2.fillOval(0, 0, 10, 10);
-            }
-        };
-        nokta.setBackground(Tema.YUZEY);
-        nokta.setPreferredSize(new Dimension(10, 10));
-
-        JLabel lblBaslik = new JLabel(baslik);
-        lblBaslik.setFont(Tema.BASLIK_ORTA);
-        lblBaslik.setForeground(Tema.METIN_BIRINCIL);
-
-        ust.add(nokta);
-        ust.add(lblBaslik);
-
-        JScrollPane kaydirma = new JScrollPane(tablo);
-        kaydirma.setBorder(BorderFactory.createLineBorder(Tema.KENARLIK, 1));
-        kaydirma.getViewport().setBackground(Tema.YUZEY);
-
-        kart.add(ust, BorderLayout.NORTH);
-        kart.add(kaydirma, BorderLayout.CENTER);
-
-        if (butonlar.length > 0) {
-            JPanel altButonlar = new JPanel(new FlowLayout(FlowLayout.LEFT, Tema.BOSLUK_8, 0));
-            altButonlar.setBackground(Tema.YUZEY);
-            for (JButton b : butonlar) {
-                altButonlar.add(b);
-            }
-            kart.add(altButonlar, BorderLayout.SOUTH);
-        }
+        tablo.setRowHeight(25);
+        kart.add(lbl, BorderLayout.NORTH);
+        kart.add(new JScrollPane(tablo), BorderLayout.CENTER);
         return kart;
     }
 
-    private DefaultTableModel saltOkunurModel(String[] sutunlar) {
-        return new DefaultTableModel(sutunlar, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
-    }
-
-    /** İskelet aşamasında arayüzün test edilebilmesi için örnek veriler. */
-    private void ornekVerileriYukle() {
-        modelBekleyen.addRow(new Object[]{"1002", "Masa 3", "2x Simit", "50.00 TL"});
-        modelBekleyen.addRow(new Object[]{"1003", "Masa 5", "2x Çay", "30.00 TL"});
-        modelHazirlaniyor.addRow(new Object[]{"1001", "Masa 1", "1x Simit", "25.00 TL"});
-        modelTamamlandi.addRow(new Object[]{"1000", "Masa 2", "3x Çay", "45.00 TL"});
-    }
-
-    /** Menü panelinde yapılan ekleme/güncelleme/silme sonrası ürün listesini yeniler. */
-    public void urunListesiniGuncelle(java.util.List<String> yeniUrunler) {
-        cmbUrunler.removeAllItems();
-        for (String urun : yeniUrunler) {
-            cmbUrunler.addItem(urun);
+    public void urunleriYenile(String[] yeniUrunler) {
+        cmbUrun.removeAllItems();
+        for (int i = 0; i < yeniUrunler.length; i++) {
+            cmbUrun.addItem(yeniUrunler[i]);
         }
     }
 
-    // --- Geçici İskelet Olayları (Entegrasyonda Kişi 2 servislerine bağlanacak) ---
+    private void siparisEkle() {
+        String secilen = (String) cmbUrun.getSelectedItem();
+        if (secilen == null || txtMasa.getText().trim().isEmpty()) return;
 
-    private void ornekSiparisEkle() {
-        String masa = txtMasaNo.getText().trim();
-        if (masa.isEmpty()) {
-            lblBilgi.setForeground(Tema.HATA_KIRMIZI);
-            lblBilgi.setText("Masa numarası boş bırakılamaz.");
-            return;
-        }
-        String secilen = (String) cmbUrunler.getSelectedItem();
-        if (secilen == null || !secilen.contains(" - ")) {
-            lblBilgi.setForeground(Tema.HATA_KIRMIZI);
-            lblBilgi.setText("Sipariş için menüde en az bir ürün olmalıdır.");
-            return;
-        }
-        String[] parcalar = secilen.split(" - ");
-        String urunAdi = parcalar[0];
-        double birimFiyat = Double.parseDouble(parcalar[1].replace(" TL", "").replace(",", "."));
-        int miktar = (Integer) spnMiktar.getValue();
-        double toplam = birimFiyat * miktar;
+        String[] parca = secilen.split(" - ");
+        double fiyat = Double.parseDouble(parca[1].replace(" TL", ""));
+        int adet = (Integer) spnAdet.getValue();
+        double toplam = fiyat * adet;
 
-        modelBekleyen.addRow(new Object[]{
-            String.valueOf(siradakiSiparisNo++),
-            "Masa " + masa,
-            miktar + "x " + urunAdi,
-            String.format("%.2f TL", toplam).replace(",", ".")
-        });
-        lblBilgi.setForeground(Tema.DURUM_TAMAMLANDI);
-        lblBilgi.setText("Sipariş bekleyen kuyruğuna eklendi (örnek veri).");
+        modelBekleyen.addRow(new Object[]{siparisNo++, "Masa " + txtMasa.getText().trim(), adet + "x " + parca[0], toplam + " TL"});
     }
 
-    private void siradakiSiparisiMutfagaAl() {
-        // FIFO kuralı: Her zaman en üstteki (ilk gelen) sipariş alınır
-        if (modelBekleyen.getRowCount() == 0) {
-            lblBilgi.setForeground(Tema.METIN_SOLUK);
-            lblBilgi.setText("Bekleyen sipariş bulunmuyor.");
-            return;
-        }
-        Object[] ilk = new Object[4];
-        for (int i = 0; i < 4; i++) {
-            ilk[i] = modelBekleyen.getValueAt(0, i);
-        }
-        modelBekleyen.removeRow(0);
-        modelHazirlaniyor.addRow(ilk);
-        lblBilgi.setForeground(Tema.DURUM_HAZIRLANIYOR);
-        lblBilgi.setText(ilk[0] + " numaralı sipariş FIFO sırasıyla mutfağa alındı.");
+    private void mutfagaAl() {
+        if (modelBekleyen.getRowCount() == 0) return;
+        satirTasi(modelBekleyen, modelHazirlaniyor, 0);
     }
 
-    private void bekleyenSiparisiSil() {
+    private void bekleyenSil() {
         int secili = tabloBekleyen.getSelectedRow();
-        if (secili == -1) {
-            lblBilgi.setForeground(Tema.METIN_SOLUK);
-            lblBilgi.setText("Silmek için Bekleyen listesinden bir sipariş seçin.");
-            return;
+        if (secili != -1) {
+            modelBekleyen.removeRow(secili);
         }
-        String no = String.valueOf(modelBekleyen.getValueAt(secili, 0));
-        modelBekleyen.removeRow(secili);
-        lblBilgi.setForeground(Tema.HATA_KIRMIZI);
-        lblBilgi.setText(no + " numaralı bekleyen sipariş silindi.");
     }
 
-    private void siparisiTamamla() {
+    private void siparisTamamla() {
         int secili = tabloHazirlaniyor.getSelectedRow();
-        if (secili == -1) {
-            lblBilgi.setForeground(Tema.METIN_SOLUK);
-            lblBilgi.setText("Tamamlamak için Hazırlanıyor listesinden bir sipariş seçin.");
-            return;
+        if (secili != -1) {
+            satirTasi(modelHazirlaniyor, modelTamamlandi, secili);
         }
-        Object[] satir = new Object[4];
-        for (int i = 0; i < 4; i++) {
-            satir[i] = modelHazirlaniyor.getValueAt(secili, i);
-        }
-        modelHazirlaniyor.removeRow(secili);
-        modelTamamlandi.addRow(satir);
-        lblBilgi.setForeground(Tema.DURUM_TAMAMLANDI);
-        lblBilgi.setText(satir[0] + " numaralı sipariş tamamlandı.");
+    }
+
+    private void satirTasi(DefaultTableModel kaynak, DefaultTableModel hedef, int satir) {
+        Object[] veri = {
+            kaynak.getValueAt(satir, 0),
+            kaynak.getValueAt(satir, 1),
+            kaynak.getValueAt(satir, 2),
+            kaynak.getValueAt(satir, 3)
+        };
+        kaynak.removeRow(satir);
+        hedef.addRow(veri);
     }
 }
